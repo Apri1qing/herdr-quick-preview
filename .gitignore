@@ -1,0 +1,4 @@
+.DS_Store
+mods/quick-preview/.cache/
+mods/quick-preview/gpui-kit.d.ts
+mods/quick-preview/jsconfig.json
