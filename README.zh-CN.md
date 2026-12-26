@@ -4,9 +4,23 @@
 
 在 [Herdr](https://herdr.dev) 终端里 `Cmd/Ctrl + 点击` 任何文件路径，直接在 Agent 旁边的**同一个右侧面板**里以多 Tab 方式预览或编辑。体验对齐 `cmux`，不用切出去开编辑器，也不会越点分屏越乱。
 
-![Herdr Quick Preview 效果预览](preview.png)
+![Herdr 多文件 Tab 预览动图](assets/demo-tabs.gif)
 
-*左侧是终端会话，右侧是复用的 `Quick Preview` 面板：顶部多文件 Tab 栏、完整文件路径栏、`cmux` 风格的纯图标工具栏，以及内联预览与编辑区。*
+*依次 `Cmd/Ctrl + 点击` `README.md`、`core.js:16` 和 `sample-image.png`，全部在右侧同一个面板里以可切换的 Tab 打开。*
+
+## 动图演示
+
+### 磁盘改动实时刷新 & `Open with…` 菜单
+
+![实时刷新与 Open with 菜单](assets/demo-live-open.gif)
+
+*Agent 在磁盘上修改文件后，右侧预览会自动刷新。点击右上角 `↗`（**Open with…**）可在 Finder 显示、复制路径，或一键用其他编辑器打开。*
+
+### 面板内直接播放视频 & 切换 PDF（`terminal-browser`）
+
+![面板内视频与 PDF 预览](assets/demo-media-pdf.gif)
+
+*本机装了可选的 `terminal-browser` CLI 后，视频、音频、PDF 和 HTML 会直接在 Herdr 右侧播放，继续点下一个文件自动复用同一浏览器面板（约 1 ms）。*
 
 ## 为什么要用它？
 

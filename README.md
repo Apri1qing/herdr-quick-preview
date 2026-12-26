@@ -4,9 +4,23 @@ English · [简体中文](README.zh-CN.md)
 
 Cmd/Ctrl-click any file path in a [Herdr](https://herdr.dev) terminal to preview or edit it right beside your coding agent in **one reusable split pane with tabs**. Inspired by `cmux`, without jumping to an external editor or piling up split panes.
 
-![Quick Preview in Herdr](preview.png)
+![Multi-tab file preview in Herdr](assets/demo-tabs.gif)
 
-*Left: Herdr terminal session. Right: a single reusable `Quick Preview` pane with multi-file tabs, full file path bar, `cmux`-style icon toolbar, and inline preview/editing.*
+*Cmd/Ctrl-click `README.md`, `core.js:16`, and `sample-image.png` — all three open as switchable tabs inside one reusable right-hand pane.*
+
+## See It in Action
+
+### Live Auto-Reload & `Open with…` Menu
+
+![Live reload and Open with menu](assets/demo-live-open.gif)
+
+*When your agent updates a file on disk, the preview refreshes automatically. Click `↗` (**Open with…**) to Reveal in Finder, Copy Path, or jump straight into your editor.*
+
+### In-Pane Video & PDF Preview (`terminal-browser`)
+
+![In-pane video and PDF preview](assets/demo-media-pdf.gif)
+
+*With the optional `terminal-browser` CLI installed, video, audio, PDF, and HTML open right inside Herdr — and clicking the next file reuses the same browser pane (~1 ms).*
 
 ## Why Quick Preview?
 
