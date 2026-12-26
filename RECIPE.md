@@ -25,7 +25,7 @@ A single mod pane opened to the right of the terminal that triggered the click, 
 
 - **Clicking a local file path in a terminal (`Cmd+Click` on macOS, `Ctrl+Click` on Linux)**:
   - Regular-file check uses `fs.readdir(dir, { withFileTypes: true })` (zero subprocess; falls back to `/bin/test -f` on error). Directories, missing paths, and remote spaces (`source.machine !== null`) return `"pass"`.
-  - **Media / document browser extensions** (`.html`, `.htm`, `.pdf`, `.mp4`, `.webm`, `.mov`, `.m4v`, `.mp3`, `.wav`, `.ogg`, `.m4a`, `.flac`): checks for the `terminal-browser` CLI directly (no third-party browser mod dependency). If found, reuses an existing browser pane in the same Herdr tab via `tb-fast-open.mjs` (120s idle-expiring loopback micro-bridge → direct Unix socket `state` / `activate-tab` / `open-tab`), or splits a new right-hand `terminal-browser` pane. If `terminal-browser` is absent, returns `"pass"` so the OS default app opens it cleanly.
+  - **Media / document browser extensions** (`.html`, `.htm`, `.pdf`, `.mp4`, `.webm`, `.mov`, `.m4v`, `.mp3`, `.wav`, `.ogg`, `.m4a`, `.flac`): checks for the `terminal-browser` CLI directly (no third-party browser mod dependency). If found, reuses an existing browser pane in the same Herdr tab via `tb-fast-open.mjs` (120s idle-expiring loopback micro-bridge → direct Unix socket `state` / `activate-tab` / `open-tab`), or splits a new right-hand `terminal-browser` pane. If `terminal-browser` is absent, `link.js` posts a one-time Herdr toast reminder with `curl -fsSL https://terminal-browser.sh/install | bash` and returns `"pass"` so the OS default app opens it cleanly (`null` is never permanently cached, so installing `terminal-browser` works immediately on the next click).
   - **Code, Markdown, and image files**: updates per-tab shared state (`shared("quick-preview.tabs")`, pruning closed tabs) and reuses the existing `quick-preview` pane in the same Herdr tab (adding/activating a tab and renaming the pane), or opens a new right-hand split (new tab when `source.pane` is absent).
 - **Per-file sessions & image caching**:
   - Each open tab keeps its own session object in memory (`editor`, unsaved draft, `isDirty`, `mode`, `zoomMode`, `zoomScale`).
@@ -48,6 +48,7 @@ A single mod pane opened to the right of the terminal that triggered the click, 
 
 ## Watch out
 
+- **Install check for coding agents**: When installing this mod for a user, check whether `terminal-browser` is installed (`command -v terminal-browser`, or `~/.local/bin/terminal-browser` / `/opt/homebrew/bin/terminal-browser`). If missing, proactively tell the user that code, Markdown, and images already work out of the box, and ask whether they want to install `terminal-browser` right now (`curl -fsSL https://terminal-browser.sh/install | bash`) so video, audio, PDF, and HTML files also open directly inside a Herdr split pane.
 - `link_handlers` only activates on a **personal (cloned) layout** (`herdr-app do layout.clone '{"name":"main","as":"my-layout"}'`) and requires `"quick-preview"` in the layout root's `"link_handlers"` array.
 - Do not add `{"kind":"url",...}` to `mod.json`; keep URL clicks decoupled for dedicated browser mods or OS defaults.
 - `Herdr.app` sets `TERM_PROGRAM=ghostty` via `libghostty`; always invoke `terminal-browser` via `/usr/bin/env -u TERM_PROGRAM -u GHOSTTY_RESOURCES_DIR`.
@@ -60,4 +61,5 @@ A single mod pane opened to the right of the terminal that triggered the click, 
 
 - `npm test` passes (runs `herdr-app check` on repo/live copies, icon/sync/LOC/speedup smoke checks, and property-based tests).
 - Cmd/Ctrl-clicking code, Markdown, and image files opens them inside one reusable right-hand pane with switchable tabs, inline `Cmd+S` saving, live reload, zoomable images, and the `Open with…` popup menu.
-- Cmd/Ctrl-clicking PDF, video, audio, or HTML opens in a right-hand `terminal-browser` pane when `terminal-browser` CLI is installed (without requiring any third-party browser mod), or falls back cleanly to the OS default app when absent.
+- Cmd/Ctrl-clicking PDF, video, audio, or HTML opens in a right-hand `terminal-browser` pane when `terminal-browser` CLI is installed (without requiring any third-party browser mod), or shows a one-time install toast and falls back cleanly to the OS default app when absent.
+- When installed by a coding agent, the agent checks for `terminal-browser` and prompts the user to install it (`curl -fsSL https://terminal-browser.sh/install | bash`) if missing.

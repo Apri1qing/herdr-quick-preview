@@ -22,7 +22,7 @@
 | **代码、配置与日志**（`.ts`、`.js`、`.py`、`.rs`、`.go`、`.json`、`.yaml`、`file:line:col` 等） | 在 `Quick Preview` Tab 内打开，带语法高亮、行号跳转、自动刷新和 `Cmd+S` 保存 | **无**（Herdr 原生能力） | 开箱即用 |
 | **Markdown**（`.md`、`.mdx`） | 在 `Quick Preview` Tab 内以渲染视图打开，自动刷新，可切换 `</>` 编辑源码，支持点相对链接 | **无**（Herdr 原生能力） | 开箱即用 |
 | **图片**（`.png`、`.jpg`、`.webp`、`.gif`、`.svg`、`.bmp`、`.ico`） | 在 `Quick Preview` Tab 内居中无边框预览，显示像素尺寸，支持双指捏合 / `Cmd`+滚轮 / 双击缩放 | **无**（Herdr 原生能力） | 开箱即用 |
-| **视频、音频、PDF 与 HTML**（`.mp4`、`.mov`、`.webm`、`.m4v`、`.mp3`、`.wav`、`.m4a`、`.ogg`、`.flac`、`.pdf`、`.html`） | 在 Herdr 右侧浏览器面板内打开和播放，并自动复用已有浏览器面板的新 Tab | [`terminal-browser`](https://github.com/zenbu-labs/terminal-browser) CLI *（可选）* | 自动退回系统默认应用（QuickTime、预览 App、默认浏览器），不报错 |
+| **视频、音频、PDF 与 HTML**（`.mp4`、`.mov`、`.webm`、`.m4v`、`.mp3`、`.wav`、`.m4a`、`.ogg`、`.flac`、`.pdf`、`.html`） | 在 Herdr 右侧浏览器面板内打开和播放，并自动复用已有浏览器面板的新 Tab | [`terminal-browser`](https://github.com/zenbu-labs/terminal-browser) CLI *（可选）* | 弹出一次带安装命令的提示，并自动退回系统默认应用（QuickTime、预览 App、默认浏览器） |
 
 > **不依赖任何第三方浏览器 Mod。** `Quick Preview` 打开 PDF、视频、音频和 HTML 时直接调用 `terminal-browser` CLI，不绑定 `pixel-browser` 或其他社区 Web Mod。如果你同时装了这类 Mod（比如需要顶栏 `WEB` 按钮或拦截 `http(s)://` 网页链接），两者也可以和平共处。
 
@@ -33,6 +33,8 @@
 ```text
 Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/Apri1qing/herdr-quick-preview
 ```
+
+Agent 安装时也会顺手检查本机有没有 `terminal-browser`，没有的话会主动提醒并询问你是否安装（用于面板内预览视频、音频、PDF 和 HTML）。
 
 ### 方式 2：手动安装
 
@@ -50,6 +52,10 @@ Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/Apri1q
    herdr-app check ~/.config/herdr-app/mods/quick-preview
    ```
 4. 确认当前个人布局文件 `~/.config/herdr-app/layouts/<your-layout>.json` 的 `"link_handlers"` 数组里包含 `"quick-preview"`（首次检测到时 Herdr 通常会自动加上）。
+5. *（推荐：想在 Herdr 面板内直接看视频、音频、PDF 和 HTML）* 安装 `terminal-browser` CLI：
+   ```bash
+   curl -fsSL https://terminal-browser.sh/install | bash
+   ```
 
 ## 可选：在面板内预览 PDF、视频、音频和 HTML
 

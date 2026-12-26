@@ -2,18 +2,18 @@ import * as fs from "fs/promises";
 import { appHome, exec, hc, home, notify, panes, run, setShared, shared, spaces, window } from "herdr";
 import { BROWSER_EXT, PREVIEW_MOD, TABS_KEY, applyTabOpen, baseName, dirName } from "./core.js";
 
-let cachedTbBin, cachedPort = null;
+let cachedTbBin, cachedPort = null, hintedTb = false;
 const pidCache = new Map();
 const isBrowserPane = (p) => (p.name || "").toLowerCase() === "browser" || /terminal-browser/i.test(`${p.program?.name || ""} ${p.program?.key || ""} ${p.title || ""}`);
 
 export async function resolveTerminalBrowser() {
-  if (cachedTbBin !== undefined) return cachedTbBin;
-  if (window()?.platform === "windows") return (cachedTbBin = null);
+  if (cachedTbBin) return cachedTbBin;
+  if (window()?.platform === "windows") return null;
   for (const bin of [`${home()}/.local/bin/terminal-browser`, "/opt/homebrew/bin/terminal-browser", "/usr/local/bin/terminal-browser"]) {
     if (await fs.exists(bin).catch(() => false)) return (cachedTbBin = bin);
   }
   const r = await exec("/bin/sh", ["-c", "command -v terminal-browser"]).catch(() => ({ code: 1, stdout: "" }));
-  return (cachedTbBin = r.code === 0 ? r.stdout.trim() || null : null);
+  return r.code === 0 && r.stdout.trim() ? (cachedTbBin = r.stdout.trim()) : null;
 }
 
 async function isRegularFile(filePath) {
@@ -65,7 +65,10 @@ export async function handleLink(click) {
   const filePath = click.link.path, sourceTab = click.source.tab ?? null, sourcePane = click.source.pane ?? null;
   try {
     if (!(await isRegularFile(filePath))) return "pass";
-    if (BROWSER_EXT.test(filePath)) return (await openInTerminalBrowser(filePath, { tabId: sourceTab, paneId: sourcePane })) ? "handled" : "pass";
+    if (BROWSER_EXT.test(filePath)) {
+      if (await openInTerminalBrowser(filePath, { tabId: sourceTab, paneId: sourcePane })) return "handled";
+      return (!hintedTb && (hintedTb = true) && notify({ title: "Install terminal-browser for in-pane media & PDF", body: "curl -fsSL https://terminal-browser.sh/install | bash", level: "info", timeout: 8000 }), "pass");
+    }
     const entry = { path: filePath, line: typeof click.link.line === "number" ? click.link.line : null, column: typeof click.link.column === "number" ? click.link.column : null, seq: Date.now() };
     const tabKey = sourceTab || "global", ex = sourceTab ? panes().find((p) => p.tab === sourceTab && p.mod === PREVIEW_MOD) : null;
     const live = new Set(["global", ...spaces().flatMap((s) => (s.tabs ?? []).map((t) => t.id))]);

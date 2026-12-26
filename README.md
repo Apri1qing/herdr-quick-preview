@@ -22,7 +22,7 @@ Cmd/Ctrl-click any file path in a [Herdr](https://herdr.dev) terminal to preview
 | **Code, Config & Logs** (`.ts`, `.js`, `.py`, `.rs`, `.go`, `.json`, `.yaml`, `file:line:col`, …) | Opens in a `Quick Preview` tab with syntax highlighting, `:line` jump, live reload, and `Cmd+S` inline save | **None** (built into Herdr) | Works out of the box |
 | **Markdown** (`.md`, `.mdx`) | Opens in a `Quick Preview` tab in live-reloading rendered view, with `</>` source/edit toggle and clickable relative links | **None** (built into Herdr) | Works out of the box |
 | **Images** (`.png`, `.jpg`, `.webp`, `.gif`, `.svg`, `.bmp`, `.ico`) | Opens in a `Quick Preview` tab on a frameless centered canvas with pixel dimensions and pinch / `Cmd`+scroll / double-click zoom | **None** (built into Herdr) | Works out of the box |
-| **Video, Audio, PDF & HTML** (`.mp4`, `.mov`, `.webm`, `.m4v`, `.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.pdf`, `.html`) | Opens and plays inside a right-hand browser pane in Herdr, reusing existing browser tabs automatically | [`terminal-browser`](https://github.com/zenbu-labs/terminal-browser) CLI *(optional)* | Falls back cleanly to your OS default app (QuickTime, Preview, default browser) — never breaks or errors |
+| **Video, Audio, PDF & HTML** (`.mp4`, `.mov`, `.webm`, `.m4v`, `.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.pdf`, `.html`) | Opens and plays inside a right-hand browser pane in Herdr, reusing existing browser tabs automatically | [`terminal-browser`](https://github.com/zenbu-labs/terminal-browser) CLI *(optional)* | Shows a one-time toast tip with the install command and falls back cleanly to your OS default app (QuickTime, Preview, default browser) |
 
 > **No third-party browser mod required.** `Quick Preview` talks to the `terminal-browser` CLI directly for PDF, video, audio, and HTML files. It does **not** depend on `pixel-browser` or any other Herdr web mod — though it works smoothly alongside them if you want a top-bar `WEB` button and `http(s)://` URL handling.
 
@@ -33,6 +33,8 @@ Cmd/Ctrl-click any file path in a [Herdr](https://herdr.dev) terminal to preview
 ```text
 Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/Apri1qing/herdr-quick-preview
 ```
+
+Your agent will also check whether `terminal-browser` is installed and ask if you want to install it for in-pane video, audio, PDF, and HTML preview.
 
 ### Option 2: Manual install
 
@@ -50,6 +52,10 @@ Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/Apri1q
    herdr-app check ~/.config/herdr-app/mods/quick-preview
    ```
 4. Confirm `"quick-preview"` is listed under `"link_handlers"` in your active personal layout file under `~/.config/herdr-app/layouts/<your-layout>.json` (Herdr normally adds it automatically on first detection).
+5. *(Recommended for video, audio, PDF & HTML preview inside Herdr)* Install the `terminal-browser` CLI:
+   ```bash
+   curl -fsSL https://terminal-browser.sh/install | bash
+   ```
 
 ## Optional: In-pane PDF, Video, Audio & HTML Preview
 
