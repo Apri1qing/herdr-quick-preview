@@ -5,6 +5,7 @@ import {
   checking,
   exec,
   panes,
+  props,
   readTextFile,
   run,
   setShared,
@@ -135,7 +136,7 @@ function buildSyntaxPalette(t, isMarkdown) {
 
 async function getFileMtime(filePath) {
   const platform = window()?.platform;
-  const args = platform === "macos" ? ["-f", "%m", filePath] : ["-c", "%Y", filePath];
+  const args = platform === "macos" ? ["-f", "%m-%z", filePath] : ["-c", "%Y-%s", filePath];
   const res = await exec("stat", args).catch(() => ({ code: 1, stdout: "" }));
   return res.code === 0 && res.stdout.trim() ? res.stdout.trim() : String(Date.now());
 }
@@ -157,10 +158,11 @@ async function getImageDimensions(filePath, ext) {
 }
 
 export default class QuickPreview extends View {
-  init(initialProps, cx) {
+  init(_props, cx) {
+    const p = props() ?? {};
     this.paneId = null;
-    this.tabKey = initialProps?.tabKey ?? null;
-    this.lastSeq = initialProps?.seq ?? 0;
+    this.tabKey = typeof p.tabKey === "string" && p.tabKey ? p.tabKey : null;
+    this.lastSeq = 0;
     this.filePath = null;
     this.line = null;
     this.column = null;
@@ -183,19 +185,19 @@ export default class QuickPreview extends View {
     if (checking()) return;
 
     this.resolveOwnPane();
-    if (!this.lastSeq) {
-      const targets = shared("quick-preview.targets");
-      const entry =
-        targets && typeof targets === "object"
-          ? (this.tabKey ? targets[this.tabKey] : targets.global)
-          : null;
-      if (entry && entry.path === initialProps?.path && entry.seq) {
-        this.lastSeq = entry.seq;
-      }
-    }
+    const key = this.tabKey || "global";
+    const targets = shared("quick-preview.targets");
+    const entry =
+      targets && typeof targets === "object" ? targets[key] : null;
 
-    if (initialProps?.path) {
-      this.loadFile(initialProps.path, initialProps.line ?? null, initialProps.column ?? null, cx, {
+    if (entry?.path && (entry.seq ?? 0) >= (p.seq ?? 0)) {
+      this.lastSeq = entry.seq || Date.now();
+      this.loadFile(entry.path, entry.line ?? null, entry.column ?? null, cx, {
+        fromRender: true,
+      });
+    } else if (p.path) {
+      this.lastSeq = p.seq || Date.now();
+      this.loadFile(p.path, p.line ?? null, p.column ?? null, cx, {
         fromRender: true,
       });
     } else {
@@ -223,20 +225,32 @@ export default class QuickPreview extends View {
 
   resolveOwnPane() {
     const all = panes();
+    const rawTab = props()?.tabKey;
+    const fixedTab = typeof rawTab === "string" && rawTab ? rawTab : null;
+    if (fixedTab && fixedTab !== "global") {
+      this.tabKey = fixedTab;
+    }
+
     if (this.paneId) {
-      const exact = all.find((p) => p.pane === this.paneId);
-      if (exact) {
+      const exact = all.find((p) => p.pane === this.paneId && p.mod === PREVIEW_MOD);
+      if (exact && (!fixedTab || fixedTab === "global" || exact.tab === fixedTab)) {
         this.tabKey = exact.tab;
         return exact;
       }
+      this.paneId = null;
     }
-    if (this.tabKey) {
+
+    if (this.tabKey && this.tabKey !== "global") {
       const byTab = all.find((p) => p.mod === PREVIEW_MOD && p.tab === this.tabKey);
       if (byTab) {
         this.paneId = byTab.pane;
         return byTab;
       }
+      if (fixedTab && fixedTab !== "global") {
+        return null;
+      }
     }
+
     const activeTab =
       spaces()
         .find((s) => s.active)
@@ -244,20 +258,21 @@ export default class QuickPreview extends View {
     const byActive =
       (activeTab && all.find((p) => p.mod === PREVIEW_MOD && p.tab === activeTab)) ||
       all.find((p) => p.mod === PREVIEW_MOD && p.focused) ||
-      all.find((p) => p.mod === PREVIEW_MOD);
+      null;
     if (byActive) {
       this.paneId = byActive.pane;
       this.tabKey = byActive.tab;
     }
-    return byActive ?? null;
+    return byActive;
   }
 
   syncFromShared(cx, opts = {}) {
     if (checking()) return;
-    if (!this.tabKey) this.resolveOwnPane();
+    this.resolveOwnPane();
     const targets = shared("quick-preview.targets");
     if (!targets || typeof targets !== "object") return;
-    const entry = this.tabKey ? targets[this.tabKey] : targets.global;
+    const key = this.tabKey || "global";
+    const entry = targets[key];
     if (!entry || !entry.path) return;
     if (entry.seq && entry.seq === this.lastSeq) return;
     if (!entry.seq && entry.path === this.filePath) return;
@@ -448,19 +463,54 @@ export default class QuickPreview extends View {
 
   openHistoryItem(item, cx) {
     if (!item?.path) return;
+    const key = this.tabKey || "global";
+    const nextSeq = item.seq || Date.now();
+    this.lastSeq = nextSeq;
+    const targets = shared("quick-preview.targets");
+    const nextTargets =
+      targets && typeof targets === "object" && !Array.isArray(targets)
+        ? { ...targets }
+        : {};
+    nextTargets[key] = {
+      path: item.path,
+      line: item.line ?? null,
+      column: item.column ?? null,
+      seq: nextSeq,
+    };
+    setShared("quick-preview.targets", nextTargets);
     this.loadFile(item.path, item.line ?? null, item.column ?? null, cx);
   }
 
   closeHistoryItem(pathToRemove, cx) {
+    const key = this.tabKey || "global";
     const map = shared("quick-preview.history");
     if (!map || typeof map !== "object") return;
-    const list = Array.isArray(map[this.tabKey]) ? map[this.tabKey] : [];
+    const list = Array.isArray(map[key]) ? map[key] : [];
     const nextList = list.filter((item) => item && item.path !== pathToRemove);
-    setShared("quick-preview.history", { ...map, [this.tabKey]: nextList });
+    setShared("quick-preview.history", { ...map, [key]: nextList });
+
+    const targets = shared("quick-preview.targets");
+    const nextTargets =
+      targets && typeof targets === "object" && !Array.isArray(targets)
+        ? { ...targets }
+        : {};
+
     if (this.filePath === pathToRemove) {
       if (nextList.length > 0) {
-        this.loadFile(nextList[0].path, nextList[0].line ?? null, nextList[0].column ?? null, cx);
+        const nextItem = nextList[0];
+        const nextSeq = nextItem.seq || Date.now();
+        this.lastSeq = nextSeq;
+        nextTargets[key] = {
+          path: nextItem.path,
+          line: nextItem.line ?? null,
+          column: nextItem.column ?? null,
+          seq: nextSeq,
+        };
+        setShared("quick-preview.targets", nextTargets);
+        this.loadFile(nextItem.path, nextItem.line ?? null, nextItem.column ?? null, cx);
       } else {
+        delete nextTargets[key];
+        setShared("quick-preview.targets", nextTargets);
         const own = this.resolveOwnPane();
         if (own?.pane) run("pane.close", { pane: own.pane });
       }
@@ -599,9 +649,10 @@ export default class QuickPreview extends View {
     this.resolveOwnPane();
 
     const histMap = shared("quick-preview.history");
+    const histKey = this.tabKey || "global";
     const history =
-      histMap && typeof histMap === "object" && Array.isArray(histMap[this.tabKey])
-        ? histMap[this.tabKey]
+      histMap && typeof histMap === "object" && Array.isArray(histMap[histKey])
+        ? histMap[histKey]
         : [];
     const tabs =
       history.length > 0

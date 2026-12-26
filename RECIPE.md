@@ -45,7 +45,7 @@ A single mod pane opened to the right of the terminal that triggered the click, 
   - `main.js`: exports `QuickPreview extends View`. Renders the single-row tab/control bar and image (`image`), Markdown (`TextView.markdown`), or code (`Editor` + `EditorState`) view. Stages previewed images into `${appHome()}/mods/quick-preview/.cache/` (keeping the 12 newest files) because `image()` resolves relative to `appHome()`.
   - `browser.js`: shared helper that auto-discovers `terminal-browser` (`${home()}/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, or `PATH`), unsets `TERM_PROGRAM` and `GHOSTTY_RESOURCES_DIR` when invoking it, parses JSON output after any leading Kitty graphics probe sequence, reuses existing `Browser` panes via `new-tab`, and provides cross-platform `openExternally`.
 - **Shipped assets**: `mods/pane/close.svg`.
-- **Herdr APIs & commands**: `panes()`, `spaces()`, `shared()`, `setShared()`, `theme()`, `settings()`, `window()`, `home()`, `appHome()`, `checking()`, `readTextFile()`, `watchFolder()`, `exec()`, `notify()`, `run("pane.split" | "pane.focus" | "pane.rename" | "pane.close" | "tab.new" | "terminal.open")`.
+- **Herdr APIs & commands**: `panes()`, `props()`, `spaces()`, `shared()`, `setShared()`, `theme()`, `settings()`, `window()`, `home()`, `appHome()`, `checking()`, `readTextFile()`, `watchFolder()`, `exec()`, `notify()`, `run("pane.split" | "pane.focus" | "pane.rename" | "pane.close" | "tab.new" | "terminal.open")`.
 - **Programs run**: `/bin/test`, `/bin/sh`, `stat`, macOS `/usr/bin/sips` (image dimensions) and `/usr/bin/open` (or Linux `xdg-open` / Windows `cmd /c start`), and optionally `terminal-browser` when installed.
 
 ## Watch out
@@ -53,6 +53,7 @@ A single mod pane opened to the right of the terminal that triggered the click, 
 - `link_handlers` only activates on a **personal (cloned) layout** (run `herdr-app do layout.clone '{"name":"main","as":"my-layout"}'` if still on a shipped layout) and must include `"quick-preview"` in the layout root's `"link_handlers"` array.
 - Never call `cx.notify()` synchronously inside `render()` or `init()`; `syncFromShared` passes `{ fromRender: true }` and only notifies after async file/image loads complete.
 - `syncFromShared` must check `entry.seq === this.lastSeq` (not `entry.path === this.filePath`), otherwise clicking a secondary file tab snaps back to the last Cmd-clicked file on the next render.
+- Root mod views receive `undefined` as the first argument of `View.init(_props, cx)`: always read pane props (`tabKey`, `path`, `seq`) via `props()` imported from `"herdr"`, and never fall back to `panes().find(p => p.mod === "quick-preview")` across tabs while a newly split pane is not yet listed in `panes()`.
 - `Herdr.app` sets `TERM_PROGRAM=ghostty` via `libghostty`; invoking `terminal-browser` without unsetting `TERM_PROGRAM` causes it to try scripting a standalone Ghostty window. `browser.js` always invokes it via `/usr/bin/env -u TERM_PROGRAM -u GHOSTTY_RESOURCES_DIR`.
 - Text files are capped at 450 KB; binary files show an inline message with the `Open` button. Image pixel dimensions and `Fit` scaling rely on macOS `sips` (on Linux, images still render with `max_w`/`max_h` fallback).
 - Staged images live in `mods/quick-preview/.cache/` (capped at 12 files) and are not tracked in git.
