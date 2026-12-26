@@ -1,113 +1,83 @@
-import { exec, notify, panes, run, setShared, shared, spaces } from "herdr";
-import { openInTerminalBrowser } from "./browser.js";
+import * as fs from "fs/promises";
+import { appHome, exec, hc, home, notify, panes, run, setShared, shared, spaces, window } from "herdr";
+import { BROWSER_EXT, PREVIEW_MOD, TABS_KEY, applyTabOpen, baseName, dirName } from "./core.js";
 
-const BROWSER_EXT = /\.(html?|pdf)$/i;
-const PREVIEW_MOD = "quick-preview";
-const MAX_HISTORY = 6;
+let cachedTbBin, cachedPort = null;
+const pidCache = new Map();
+const isBrowserPane = (p) => (p.name || "").toLowerCase() === "browser" || /terminal-browser/i.test(`${p.program?.name || ""} ${p.program?.key || ""} ${p.title || ""}`);
 
-function baseName(filePath) {
-  const parts = String(filePath || "").split(/[\\/]/).filter(Boolean);
-  return parts[parts.length - 1] || filePath;
+export async function resolveTerminalBrowser() {
+  if (cachedTbBin !== undefined) return cachedTbBin;
+  if (window()?.platform === "windows") return (cachedTbBin = null);
+  for (const bin of [`${home()}/.local/bin/terminal-browser`, "/opt/homebrew/bin/terminal-browser", "/usr/local/bin/terminal-browser"]) {
+    if (await fs.exists(bin).catch(() => false)) return (cachedTbBin = bin);
+  }
+  const r = await exec("/bin/sh", ["-c", "command -v terminal-browser"]).catch(() => ({ code: 1, stdout: "" }));
+  return (cachedTbBin = r.code === 0 ? r.stdout.trim() || null : null);
 }
 
-function pruneMapByActiveTabs(map) {
-  const liveTabs = new Set(["global"]);
-  for (const sp of spaces()) {
-    for (const tab of sp.tabs ?? []) liveTabs.add(tab.id);
-  }
-  const next = {};
-  if (map && typeof map === "object" && !Array.isArray(map)) {
-    for (const [k, v] of Object.entries(map)) {
-      if (liveTabs.has(k)) next[k] = v;
+async function isRegularFile(filePath) {
+  try {
+    const hit = (await fs.readdir(dirName(filePath), { withFileTypes: true })).find((e) => e.name === baseName(filePath));
+    return Boolean(hit && !hit.isDirectory());
+  } catch { return (await exec("/bin/test", ["-f", filePath]).catch(() => ({ code: 1 }))).code === 0; }
+}
+
+async function resolvePid(term) {
+  if (pidCache.has(term)) return pidCache.get(term);
+  const r = await hc(["get", term, "--json"]).catch(() => ({ code: 1, stdout: "" }));
+  try {
+    const pid = r.code === 0 ? String(JSON.parse(r.stdout).pid || "") : "";
+    if (pid) pidCache.set(term, pid);
+    return pid || null;
+  } catch { return null; }
+}
+
+export async function openInTerminalBrowser(target, { tabId = null, paneId = null } = {}) {
+  const bin = await resolveTerminalBrowser();
+  if (!bin) return false;
+  const ex = tabId ? panes().filter((p) => p.tab === tabId).find(isBrowserPane) : null;
+  if (ex?.terminal) {
+    const pid = await resolvePid(ex.terminal);
+    if (pid) {
+      const portFile = `${appHome()}/mods/${PREVIEW_MOD}/.cache/tb.port`;
+      if (cachedPort === null && await fs.exists(portFile).catch(() => false)) cachedPort = (await fs.readFile(portFile, "utf8").catch(() => "")).trim() || null;
+      if (cachedPort) {
+        const res = await fetch(`http://127.0.0.1:${cachedPort}/open`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ target, hint: pid }) }).catch(() => null);
+        if (res?.ok) { run("pane.focus", { pane: ex.pane }); return true; }
+        cachedPort = null;
+      }
+      if ((await exec("node", [`${appHome()}/mods/${PREVIEW_MOD}/tb-fast-open.mjs`, target, pid, portFile], { timeout: 2500 }).catch(() => ({ code: 1 }))).code === 0) {
+        run("pane.focus", { pane: ex.pane }); return true;
+      }
     }
   }
-  return next;
+  const argv = ["/usr/bin/env", "-u", "TERM_PROGRAM", "-u", "GHOSTTY_RESOURCES_DIR", bin, "open", target];
+  if (paneId) run("pane.split", { direction: "right", pane: paneId, argv });
+  else run("terminal.open", { argv, place: "tab", name: "Browser" });
+  return true;
 }
 
-function recordTabState(tabKey, entry) {
-  const nextHistory = pruneMapByActiveTabs(shared("quick-preview.history"));
-  const list = Array.isArray(nextHistory[tabKey]) ? nextHistory[tabKey] : [];
-  nextHistory[tabKey] = [entry, ...list.filter((item) => item && item.path !== entry.path)].slice(
-    0,
-    MAX_HISTORY
-  );
-  setShared("quick-preview.history", nextHistory);
-
-  const nextTargets = pruneMapByActiveTabs(shared("quick-preview.targets"));
-  nextTargets[tabKey] = entry;
-  setShared("quick-preview.targets", nextTargets);
-}
+export const openExternally = (t) => (window()?.platform === "macos" ? exec("/usr/bin/open", [t]) : window()?.platform === "windows" ? exec("cmd", ["/c", "start", "", t]) : exec("xdg-open", [t]));
 
 export async function handleLink(click) {
-  // Remote spaces fall back to default host handling since local file paths / browser don't exist there.
-  if (click?.source?.machine) return "pass";
-
-  const sourceTab = click?.source?.tab ?? null;
-  const sourcePane = click?.source?.pane ?? null;
-
+  if (click?.source?.machine || click?.link?.kind !== "file" || !click.link.path) return "pass";
+  const filePath = click.link.path, sourceTab = click.source.tab ?? null, sourcePane = click.source.pane ?? null;
   try {
-    if (click?.link?.kind === "url" && click.link.url) {
-      const opened = await openInTerminalBrowser(click.link.url, {
-        tabId: sourceTab,
-        paneId: sourcePane,
-        isFile: false,
-      });
-      return opened ? "handled" : "pass";
-    }
-
-    if (click?.link?.kind !== "file" || !click.link.path) return "pass";
-    const filePath = click.link.path;
-
-    // Only intercept regular files; directories fall back to Herdr's default opener.
-    const isFile = await exec("/bin/test", ["-f", filePath]).catch(() => ({ code: 1 }));
-    if (isFile.code !== 0) return "pass";
-
-    if (BROWSER_EXT.test(filePath)) {
-      const opened = await openInTerminalBrowser(filePath, {
-        tabId: sourceTab,
-        paneId: sourcePane,
-        isFile: true,
-      });
-      return opened ? "handled" : "pass";
-    }
-
-    const line = typeof click.link.line === "number" ? click.link.line : null;
-    const column = typeof click.link.column === "number" ? click.link.column : null;
-    const tabKey = sourceTab || "global";
-    const entry = { path: filePath, line, column, seq: Date.now() };
-
-    recordTabState(tabKey, entry);
-
-    const tabPanes = sourceTab ? panes().filter((p) => p.tab === sourceTab) : [];
-    const existingPreview = tabPanes.find((p) => p.mod === PREVIEW_MOD);
-
-    if (existingPreview) {
-      run("pane.focus", { pane: existingPreview.pane });
-      run("pane.rename", { pane: existingPreview.pane, name: baseName(filePath) });
-      return "handled";
-    }
-
-    if (sourcePane) {
-      run("pane.split", {
-        direction: "right",
-        pane: sourcePane,
-        mod: PREVIEW_MOD,
-        props: { path: filePath, line, column, tabKey, seq: entry.seq },
-      });
-    } else {
-      run("tab.new", {
-        name: baseName(filePath),
-        mod: PREVIEW_MOD,
-        props: { path: filePath, line, column, tabKey, seq: entry.seq },
-      });
-    }
+    if (!(await isRegularFile(filePath))) return "pass";
+    if (BROWSER_EXT.test(filePath)) return (await openInTerminalBrowser(filePath, { tabId: sourceTab, paneId: sourcePane })) ? "handled" : "pass";
+    const entry = { path: filePath, line: typeof click.link.line === "number" ? click.link.line : null, column: typeof click.link.column === "number" ? click.link.column : null, seq: Date.now() };
+    const tabKey = sourceTab || "global", ex = sourceTab ? panes().find((p) => p.tab === sourceTab && p.mod === PREVIEW_MOD) : null;
+    const live = new Set(["global", ...spaces().flatMap((s) => (s.tabs ?? []).map((t) => t.id))]);
+    const next = Object.fromEntries(Object.entries(shared(TABS_KEY) ?? {}).filter(([k]) => live.has(k)));
+    next[tabKey] = applyTabOpen(next[tabKey]?.items, entry, Boolean(ex));
+    setShared(TABS_KEY, next);
+    if (ex) { run("pane.focus", { pane: ex.pane }); run("pane.rename", { pane: ex.pane, name: baseName(filePath) }); }
+    else if (sourcePane) run("pane.split", { direction: "right", pane: sourcePane, mod: PREVIEW_MOD, props: { ...entry, tabKey } });
+    else run("tab.new", { name: baseName(filePath), mod: PREVIEW_MOD, props: { ...entry, tabKey } });
     return "handled";
   } catch (err) {
-    notify({
-      title: "Quick Preview failed",
-      body: String(err?.message || err || click?.link?.raw || ""),
-      level: "error",
-    });
+    notify({ title: "Quick Preview failed", body: String(err?.message || err), level: "error" });
     return "pass";
   }
 }

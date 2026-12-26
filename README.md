@@ -1,25 +1,34 @@
+English · [简体中文](README.zh-CN.md)
+
 # Herdr Quick Preview
 
-A lightweight (~30 KB) `cmux`-inspired preview mod for [Herdr](https://herdr.dev).
+Cmd/Ctrl-click any file path in a [Herdr](https://herdr.dev) terminal to preview or edit it right beside your coding agent in **one reusable split pane with tabs**. Inspired by `cmux`, without jumping to an external editor or piling up split panes.
 
-Cmd/Ctrl-click any local file path, image, Markdown document, or web link inside a Herdr terminal to preview it right beside your agent in a single reusable split pane — without switching to an external editor or accumulating endless split panes.
+![Quick Preview in Herdr](preview.png)
 
-![Quick Preview](preview.png)
+*Left: Herdr terminal session. Right: a single reusable `Quick Preview` pane with multi-file tabs, full file path bar, `cmux`-style icon toolbar, and inline preview/editing.*
 
-## Features
+## Why Quick Preview?
 
-- **Single reusable right-hand split pane**: Clicking multiple files switches cleanly inside one preview pane with a compact tab strip (up to 6 recent files per Herdr tab, each individually closeable).
-- **Native image viewer**: GPU-rendered PNG, JPEG, WebP, GIF, BMP, ICO, and SVG previews with `Fit` / `50%` / `100%` / `150%` / `200%` zoom controls and pixel dimensions (macOS).
-- **Live-reloading Markdown viewer**: Opens `.md` / `.mdx` directly in rendered `Preview` mode with `Preview` / `Source` toggle, automatic reload on file save, and clickable relative/web links.
-- **Code & log viewer with `:line:col` jump**: Syntax-highlighted read-only `Editor` with line numbers, code folding, `Wrap` toggle, and automatic line selection for `path/to/file.ts:42:7` links.
-- **Optional [`terminal-browser`](https://github.com/zenbu-labs/terminal-browser) integration**: Auto-detects `terminal-browser` if installed to open `http(s)://` URLs and local `.html` / `.pdf` files in a right-hand `Browser` pane (reusing existing browser panes via `new-tab`). Falls back cleanly to your system browser if `terminal-browser` is not installed.
-- **Theme-native**: Uses Herdr's `theme()` tokens so it blends naturally into dark, light, and translucent glass layouts.
+- **One pane, real tabs — zero split clutter**: Click 10 files and get 10 switchable tabs (up to 20 per Herdr tab) inside a single right-hand pane. Unsaved edits, cursor position, and image zoom stay intact as you switch tabs.
+- **Instant (<1 ms)**: Reads files and parses image dimensions directly in memory with zero shell or helper subprocesses on click (**100×+ faster** than subprocess-based previews; ~1 ms browser tab switching via direct Unix socket).
+- **Featherlight (~40 KB)**: 531 lines of plain JavaScript with **zero npm dependencies** and no idle background daemon.
+- **Look, edit, or jump to your favorite app**: Toggle rendered Markdown vs. source, edit text/code inline with `Cmd+S`, auto-reload when your agent changes a file on disk, or click the `↗` (**Open with…**) menu to Reveal in Finder, Copy Path, or open in Cursor / VS Code / Preview.
+
+## What Opens Where & Dependencies
+
+| File Type | What happens on Cmd/Ctrl+Click | Dependency | If not installed |
+| --- | --- | --- | --- |
+| **Code, Config & Logs** (`.ts`, `.js`, `.py`, `.rs`, `.go`, `.json`, `.yaml`, `file:line:col`, …) | Opens in a `Quick Preview` tab with syntax highlighting, `:line` jump, live reload, and `Cmd+S` inline save | **None** (built into Herdr) | Works out of the box |
+| **Markdown** (`.md`, `.mdx`) | Opens in a `Quick Preview` tab in live-reloading rendered view, with `</>` source/edit toggle and clickable relative links | **None** (built into Herdr) | Works out of the box |
+| **Images** (`.png`, `.jpg`, `.webp`, `.gif`, `.svg`, `.bmp`, `.ico`) | Opens in a `Quick Preview` tab on a frameless centered canvas with pixel dimensions and pinch / `Cmd`+scroll / double-click zoom | **None** (built into Herdr) | Works out of the box |
+| **Video, Audio, PDF & HTML** (`.mp4`, `.mov`, `.webm`, `.m4v`, `.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.pdf`, `.html`) | Opens and plays inside a right-hand browser pane in Herdr, reusing existing browser tabs automatically | [`terminal-browser`](https://github.com/zenbu-labs/terminal-browser) CLI *(optional)* | Falls back cleanly to your OS default app (QuickTime, Preview, default browser) — never breaks or errors |
+
+> **No third-party browser mod required.** `Quick Preview` talks to the `terminal-browser` CLI directly for PDF, video, audio, and HTML files. It does **not** depend on `pixel-browser` or any other Herdr web mod — though it works smoothly alongside them if you want a top-bar `WEB` button and `http(s)://` URL handling.
 
 ## Install
 
 ### Option 1: Ask your coding agent (recommended)
-
-Tell your coding agent:
 
 ```text
 Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/Apri1qing/herdr-quick-preview
@@ -36,21 +45,36 @@ Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/Apri1q
    git clone https://github.com/Apri1qing/herdr-quick-preview.git /tmp/herdr-quick-preview
    cp -R /tmp/herdr-quick-preview/mods/quick-preview ~/.config/herdr-app/mods/quick-preview
    ```
-3. Verify with:
+3. Verify the mod loads cleanly:
    ```bash
    herdr-app check ~/.config/herdr-app/mods/quick-preview
    ```
 4. Confirm `"quick-preview"` is listed under `"link_handlers"` in your active personal layout file under `~/.config/herdr-app/layouts/<your-layout>.json` (Herdr normally adds it automatically on first detection).
 
-## Optional: In-pane Web Browser (`terminal-browser`)
+## Optional: In-pane PDF, Video, Audio & HTML Preview
 
-To also open `http(s)://` links, `.html`, and `.pdf` files in a real Chromium pane inside Herdr instead of your external browser:
+To preview PDF, video, audio, and local HTML files inside a Herdr pane instead of your system app, install `terminal-browser`:
 
 ```bash
 curl -fsSL https://terminal-browser.sh/install | bash
 ```
 
-`quick-preview` detects `terminal-browser` automatically — no extra configuration required.
+`Quick Preview` detects it automatically — no extra configuration or third-party mod needed.
+
+## Shortcuts
+
+- `Cmd+S`: Save edits (code / Markdown source)
+- `Cmd+R`: Reload the current file
+- `Ctrl+Tab` / `Cmd+Shift+]` / `Ctrl+Shift+Tab` / `Cmd+Shift+[`: Switch preview tabs
+- `Cmd+=` / `Cmd+-` / `Cmd+0` / double-click / pinch / `Cmd`+scroll: Zoom images
+
+## Tests
+
+```bash
+npm test
+```
+
+Runs with Node 22+ and zero dependencies — covers `herdr-app check`, runtime size & performance gates, and 1,700+ property-based tests.
 
 ## License
 
